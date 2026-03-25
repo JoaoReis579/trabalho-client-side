@@ -1,35 +1,36 @@
-import fs from 'fs';
-import path from 'path';
-import { v4 as uuidv4 } from 'uuid';
+import type { NextApiRequest, NextApiResponse } from "next";
 
-// Caminho absoluto para o arquivo de dados
-const filePath = path.join(process.cwd(), 'src', 'pages', 'api', 'bd.json');
+import { createId, readDatabase, type Usuario, writeDatabase } from "@/lib/library-db";
 
-export default function handler(req, res) {
-    const jsonData = fs.readFileSync(filePath, 'utf-8');
-    const parsed = JSON.parse(jsonData);
-    const usuarios = parsed.usuarios || [];
+export default function handler(req: NextApiRequest, res: NextApiResponse<Usuario | { message: string }>) {
+  if (req.method !== "POST") {
+    return res.status(405).json({ message: "Método não permitido" });
+  }
 
-    const { nome, email, telefone } = req.body
+  const { nome, email, telefone } = req.body;
 
-    if (!nome || !email || !telefone) {
-        return res.status(400).json({ mensagem: 'Nome, email e telefone são obrigatórios.' });
-    }
+  if (!nome || !email || !telefone) {
+    return res.status(400).json({ message: "Campos obrigatórios" });
+  }
 
-    // verificar se o email já existe
-    if (usuarios.some((user) => user.email === email)) {
-        return res.status(400).json({ mensagem: 'Usuário já cadastrado com este e-mail!' });
-    }
+  const data = readDatabase();
 
-    const novoUsuario = {
-        id: uuidv4(),
-        nome,
-        email,
-        telefone
-    };
+  const emailExiste = data.usuarios.find((usuario) => usuario.email === email);
 
-    usuarios.push(novoUsuario);
-    fs.writeFileSync(filePath, JSON.stringify({ ...parsed, usuarios }, null, 2));
+  if (emailExiste) {
+    return res.status(400).json({ message: "Email já cadastrado" });
+  }
 
-    res.status(200).json({ mensagem: 'Usuário cadastrado com sucesso!', usuario: novoUsuario });
+  const novoUsuario: Usuario = {
+    id: createId(),
+    nome,
+    email,
+    telefone
+  };
+
+  data.usuarios.push(novoUsuario);
+
+  writeDatabase(data);
+
+  return res.status(201).json(novoUsuario);
 }

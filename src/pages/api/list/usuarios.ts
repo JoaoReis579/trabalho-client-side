@@ -1,13 +1,13 @@
-import fs from 'fs';
-import path from 'path';
+import type { NextApiRequest, NextApiResponse } from "next";
 
-// Caminho absoluto para o arquivo de dados
-const filePath = path.join(process.cwd(), 'src', 'pages', 'api', 'bd.json');
+import { readDatabase, type Usuario } from "@/lib/library-db";
 
-export default function handler(req, res) {
-    // --- OPERAÇÃO DE LEITURA ---
-    const jsonData = fs.readFileSync(filePath, 'utf-8');
-    const data = JSON.parse(jsonData);
+export default function handler(req: NextApiRequest, res: NextApiResponse<Usuario[] | { message: string }>) {
+  if (req.method !== "GET") {
+    return res.status(405).json({ message: "Método não permitido" });
+  }
 
-    res.status(200).json({ usuarios: data.usuarios });
+  const data = readDatabase();
+
+  return res.status(200).json(data.usuarios);
 }
